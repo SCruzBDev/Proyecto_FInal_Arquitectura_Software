@@ -1,10 +1,12 @@
 # 🐾 Ecosistema Veterinaria & Tienda de Mascotas
 
-> Solución empresarial en **C# .NET 8** que demuestra la aplicación práctica de **Clean Architecture**, **DDD**, **Event-Driven Architecture** y **Patrones de Diseño GoF**.
+> Solución empresarial en **C# .NET 8** que demuestra la aplicación práctica de **Clean Architecture**, **Domain-Driven Design (DDD)**, **Event-Driven Architecture (EDA)** y **Patrones de Diseño GoF**.
+
+Compuesto por dos proyectos independientes: un ecosistema de **11 microservicios** y una **aplicación de consola interactiva** como laboratorio de patrones.
 
 ---
 
-## 📁 Estructura del Repositorio
+## 📁 Estructura del repositorio
 
 ```text
 Evaluacion_2/
@@ -36,7 +38,7 @@ Evaluacion_2/
 
 ## 🏛️ Proyecto 1 — Microservicios (`Veterinaria`)
 
-Arquitectura distribuida orientada a eventos (**EDA**). Cada microservicio vive en su propio **Bounded Context** con base de datos aislada (*Database-per-Service*).
+Arquitectura distribuida orientada a eventos (**EDA**). Cada microservicio tiene su propio **Bounded Context** y base de datos aislada (*Database-per-Service*).
 
 ### Topología del sistema
 
@@ -59,7 +61,7 @@ Arquitectura distribuida orientada a eventos (**EDA**). Cada microservicio vive 
 | Componente | Rol |
 |---|---|
 | **Apache Kafka + Zookeeper** | Mensajería asíncrona entre microservicios |
-| **PostgreSQL** | 9 bases de datos aisladas (una por servicio) |
+| **PostgreSQL** | 9 bases de datos aisladas, una por servicio |
 | **MongoDB** | Almacenamiento flexible para catálogo de productos |
 | **Redis** | Caché de sesiones y estados temporales |
 
@@ -67,19 +69,19 @@ Arquitectura distribuida orientada a eventos (**EDA**). Cada microservicio vive 
 
 ## 🎨 Proyecto 2 — Demo OOP & Patrones (`TiendaMascotas`)
 
-Aplicación de consola interactiva que funciona como laboratorio de patrones de diseño GoF, modelada con DDD y Clean Architecture.
+Aplicación de consola interactiva que funciona como laboratorio de patrones GoF, modelada con DDD y Clean Architecture.
 
 ### Patrones implementados
 
-| # | Patrón | Dónde se aplica |
-|---|---|---|
-| 1 | **Factory Method** | `CreadorMascota` → `CreadorPerro`, `CreadorGato`, etc. |
-| 2 | **Abstract Factory** | `IFactoryCliente` para distintos perfiles de usuario |
-| 3 | **Builder** | `IServicioBuilder` para construir servicios de estética paso a paso |
-| 4 | **Observer** | Clientes suscritos que reciben notificaciones del `GestorServicios` |
-| 5 | **State** | Ciclo `Pendiente → En Proceso → Finalizado` sin condicionales |
-| 6 | **Memento** | Capturas de estado en `ServicioMemento` para auditoría y restauración |
-| 7 | **Strategy** | `PagoTarjeta`, `PagoEfectivo`, `PagoTransferencia` intercambiables en runtime |
+| Patrón | Dónde se aplica |
+|---|---|
+| **Factory Method** | `CreadorMascota` → `CreadorPerro`, `CreadorGato`, etc. |
+| **Abstract Factory** | `IFactoryCliente` para distintos perfiles de usuario |
+| **Builder** | `IServicioBuilder` para construir servicios de estética paso a paso |
+| **Observer** | Clientes suscritos que reciben notificaciones del `GestorServicios` |
+| **State** | Ciclo `Pendiente → En Proceso → Finalizado` sin condicionales anidados |
+| **Memento** | `ServicioMemento` para capturas de estado, auditoría y restauración |
+| **Strategy** | `PagoTarjeta`, `PagoEfectivo`, `PagoTransferencia` intercambiables en runtime |
 
 ---
 
@@ -98,7 +100,7 @@ Aplicación de consola interactiva que funciona como laboratorio de patrones de 
 # 1. Ir al directorio de infraestructura
 cd Veterinaria/infrastructure
 
-# 2. Construir y levantar todos los contenedores
+# 2. Construir y levantar todos los contenedores en segundo plano
 docker-compose up -d --build
 
 # 3. Verificar que todos los servicios estén corriendo
@@ -107,15 +109,13 @@ docker-compose ps
 # 4. Probar el health check de un servicio
 curl http://localhost:8081/health
 
-# 5. Bajar el entorno
+# 5. Bajar el entorno cuando termines
 docker-compose down
 ```
 
-#### Documentación Swagger por servicio
+Una vez levantados, cada microservicio expone su propia UI de Swagger:
 
-Una vez levantados los contenedores, cada microservicio expone su propia UI de Swagger:
-
-| Servicio | URL |
+| Servicio | Swagger |
 |---|---|
 | Clientes | http://localhost:8081/swagger |
 | Mascotas | http://localhost:8082/swagger |
@@ -139,13 +139,45 @@ dotnet build
 dotnet run
 ```
 
-Desde la consola podrás: registrar clientes, crear mascotas con fábricas, construir servicios con el Builder, avanzar estados (State), y observar en tiempo real los Mementos y notificaciones del sistema.
+Desde la consola podés: registrar clientes, crear mascotas con fábricas, construir servicios con el Builder, avanzar estados (State), y ver en tiempo real los Mementos y notificaciones del sistema.
 
 ---
 
 ## 📐 Principios arquitectónicos
 
-- **Dominio aislado** — el core de dominio no tiene referencias a frameworks de persistencia, bases de datos ni librerías HTTP.
-- **Inversión de dependencias (DIP)** — todas las interfaces son declaradas por el dominio y resueltas por el contenedor de DI de ASP.NET Core.
-- **Casos de uso atómicos (SRP)** — cada acción del sistema tiene su propia clase `UseCase` dedicada (`RegistrarClienteUseCase`, etc.).
-- **DTOs y mapeadores** — las entidades del dominio nunca se exponen directamente en la API; se usan objetos de transferencia específicos.
+### Arquitectura Orientada a Servicios (SOA)
+
+| Principio | Implementación |
+|---|---|
+| **Contratos estandarizados** | Cada servicio expone su API pública vía Swagger/OpenAPI con DTOs tipados |
+| **Acoplamiento débil** | Comunicación por REST o eventos asíncronos en Kafka; sin dependencias en cascada |
+| **Abstracción** | Los detalles de persistencia (PostgreSQL, MongoDB) están ocultos tras interfaces públicas |
+| **Autonomía** | Cada servicio tiene su propio `Dockerfile` y base de datos exclusiva |
+| **Sin estado** | El estado persistente se delega a Redis o bases de datos externas |
+| **Componibilidad** | Servicios de grano fino orquestables por una API Gateway externa |
+
+---
+
+### Domain-Driven Design (DDD)
+
+**Patrones estratégicos**
+
+- **Bounded Contexts** — cada microservicio define una frontera conceptual clara con su propio lenguaje ubicuo (`Clientes`, `Citas`, `Ventas`, etc.).
+- **Shared Kernel** — interfaces base (`IDomainEvent`, `BaseDomainEvent`) y utilidades comunes centralizadas en `SharedKernel` sin romper el aislamiento de los dominios.
+
+**Patrones tácticos**
+
+- **Entidades ricas** — las entidades (`Mascota`, `Factura`, `Cita`) encapsulan reglas de negocio y solo mutan su estado mediante métodos que representan acciones del dominio, nunca por setters externos.
+- **Value Objects** — conceptos inmutables definidos por sus atributos (dinero, direcciones, códigos). Se validan en construcción y no tienen identidad propia.
+- **Aggregate Roots** — controlan la consistencia interna del agregado; son la única puerta de entrada para modificar el grupo de objetos que representan.
+- **Domain Events** — hechos significativos (`ClienteRegistradoEvent`, `CitaAgendadaEvent`) publicados asíncronamente para notificar a otros contextos sin acoplarlos directamente.
+- **Interfaces de repositorio en el dominio** — el dominio declara los contratos (`IClienteRepository`, etc.); la implementación técnica vive en Infraestructura.
+
+---
+
+### Clean Architecture
+
+- **Dominio aislado** — la capa de `Domain` no tiene referencias a frameworks de persistencia, bases de datos ni librerías HTTP.
+- **Casos de uso atómicos (SRP)** — cada acción del sistema tiene su propia clase `UseCase` (`RegistrarClienteUseCase`, etc.), facilitando el testeo unitario y el mantenimiento.
+- **Inversión de dependencias (DIP)** — las dependencias externas se acoplan a abstracciones del dominio inyectadas por el contenedor IoC nativo de ASP.NET Core.
+- **DTOs y mapeadores** — las entidades internas nunca se exponen directamente en la API; se usan objetos de transferencia específicos para proteger el modelo de dominio.
